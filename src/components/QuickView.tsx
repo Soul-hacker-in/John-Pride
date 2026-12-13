@@ -4,12 +4,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import {
   GARMENTS,
   RAIL_ORDER,
-  SHEET_URLS,
   SIZES,
   formatMoney,
+  getFaceDimensions,
   getFaceStyle,
+  getViewSpec,
 } from '@/lib/garments';
-import { getSheetPromise, isSheetReady } from '@/lib/sheetLoader';
+import { getViewPromise, isViewReady } from '@/lib/sheetLoader';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { addItemToCart } from '@/store/cartSlice';
 import {
@@ -101,7 +102,6 @@ export default function QuickView({
   const computeLayout = useCallback(
     (pieceIdx: number) => {
       const k = RAIL_ORDER[pieceIdx];
-      const garment = GARMENTS[k];
       if (!isMobile) {
         return {
           hookX: 440 * u,
@@ -109,7 +109,10 @@ export default function QuickView({
           scale: 0.9 * u,
         };
       }
-      const maxCropH = Math.max(garment.crops.front.h + 6, garment.crops.back.h + 6);
+      const maxCropH = Math.max(
+        getViewSpec(k, 'front').displayHeight,
+        getViewSpec(k, 'back').displayHeight
+      );
       const hookY = 64 * u;
       const panelTop = mobilePanelTop ?? window.innerHeight - 310 * u;
       const availH = Math.max(120 * u, panelTop - hookY - 14 * u);
@@ -163,7 +166,7 @@ export default function QuickView({
 
     const k = RAIL_ORDER[renderedIndex];
     const { hookX, hookY, scale } = computeLayout(renderedIndex);
-    const targetH = (GARMENTS[k].crops.front.h + 6) * scale;
+    const targetH = getFaceDimensions(k, 'front', scale).height;
     const scaleRatio = rect.height / targetH;
     const tx = rect.left + rect.width / 2 - hookX;
     const ty = rect.top - hookY;
@@ -225,9 +228,8 @@ export default function QuickView({
     }
 
     const k = RAIL_ORDER[closingIndex];
-    const crop = GARMENTS[k].crops[quickViewSide];
     const { hookX, hookY, scale } = computeLayout(closingIndex);
-    const targetH = (crop.h + 6) * scale;
+    const targetH = getFaceDimensions(k, quickViewSide, scale).height;
     const scaleRatio = rect.height / targetH;
     const tx = rect.left + rect.width / 2 - hookX;
     const ty = rect.top - hookY;
@@ -283,13 +285,14 @@ export default function QuickView({
 
   const handleTabSwitch = useCallback(
     async (side: 'front' | 'back') => {
-      if (side === quickViewSide || isAdding) return;
-      if (!isSheetReady(side)) {
-        await getSheetPromise(side);
+      if (side === quickViewSide || isAdding || renderedIndex === null) return;
+      const k = RAIL_ORDER[renderedIndex];
+      if (!isViewReady(k, side)) {
+        await getViewPromise(k, side);
       }
       dispatch(setQuickViewSide(side));
     },
-    [quickViewSide, isAdding, dispatch]
+    [quickViewSide, isAdding, renderedIndex, dispatch]
   );
 
   const handleAddToCart = useCallback(() => {
@@ -343,17 +346,16 @@ export default function QuickView({
       }
 
       // Clone the active face at its exact on-screen rectangle
-      const crop = GARMENTS[k].crops[activeSide];
-      const faceScale = faceRect.width / 340;
+      const viewSpec = getViewSpec(k, activeSide);
       const clone = document.createElement('div');
       clone.style.position = 'fixed';
       clone.style.left = `${faceRect.left}px`;
       clone.style.top = `${faceRect.top}px`;
       clone.style.width = `${faceRect.width}px`;
       clone.style.height = `${faceRect.height}px`;
-      clone.style.backgroundImage = `url("${SHEET_URLS[activeSide]}")`;
-      clone.style.backgroundSize = `${1360 * faceScale}px auto`;
-      clone.style.backgroundPosition = `${-(crop.hookX - 170) * faceScale}px ${-crop.y * faceScale}px`;
+      clone.style.backgroundImage = `url("${viewSpec.src}")`;
+      clone.style.backgroundSize = '100% 100%';
+      clone.style.backgroundPosition = 'center top';
       clone.style.backgroundRepeat = 'no-repeat';
       clone.style.pointerEvents = 'none';
       clone.style.zIndex = '60';
@@ -421,9 +423,10 @@ export default function QuickView({
 
   const k = RAIL_ORDER[renderedIndex];
   const garment = GARMENTS[k];
+  const hasBack = Boolean(garment.views.back);
   const { hookX, hookY, scale } = computeLayout(renderedIndex);
   const frontStyle = getFaceStyle(k, 'front', scale);
-  const backStyle = getFaceStyle(k, 'back', scale);
+  const backStyle = hasBack ? getFaceStyle(k, 'back', scale) : frontStyle;
 
   return (
     <div
@@ -457,13 +460,15 @@ export default function QuickView({
             }`}
             style={frontStyle}
           />
-          <div
-            ref={backFaceRef}
-            className={`qv-face${
-              quickViewSide !== 'back' ? ' qv-face-hidden' : ''
-            }`}
-            style={backStyle}
-          />
+          {hasBack && (
+            <div
+              ref={backFaceRef}
+              className={`qv-face${
+                quickViewSide !== 'back' ? ' qv-face-hidden' : ''
+              }`}
+              style={backStyle}
+            />
+          )}
         </div>
       </div>
 
@@ -493,13 +498,15 @@ export default function QuickView({
           >
             Front
           </button>
-          <button
-            type="button"
-            className={`qv-tab${quickViewSide === 'back' ? ' is-active' : ''}`}
-            onClick={() => handleTabSwitch('back')}
-          >
-            Back
-          </button>
+          {hasBack && (
+            <button
+              type="button"
+              className={`qv-tab${quickViewSide === 'back' ? ' is-active' : ''}`}
+              onClick={() => handleTabSwitch('back')}
+            >
+              Back
+            </button>
+          )}
         </div>
 
         <div className="qv-size-label qv-stagger qv-s4">SIZE</div>

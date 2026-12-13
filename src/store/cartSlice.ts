@@ -18,9 +18,9 @@ export interface CartState {
 
 const initialState: CartState = {
   items: [
-    { id: 'init-3-M', k: 3, size: 'M', qty: 1, price: UNIT_PRICE },
-    { id: 'init-0-L', k: 0, size: 'L', qty: 1, price: UNIT_PRICE },
-    { id: 'init-1-M', k: 1, size: 'M', qty: 1, price: UNIT_PRICE },
+    { id: 'init-0-M', k: 0, size: 'M', qty: 1, price: UNIT_PRICE },
+    { id: 'init-3-L', k: 3, size: 'L', qty: 1, price: UNIT_PRICE },
+    { id: 'init-5-M', k: 5, size: 'M', qty: 1, price: UNIT_PRICE },
   ],
   drawerOpen: false,
   badgePopNonce: 0,

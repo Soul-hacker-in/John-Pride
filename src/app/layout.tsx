@@ -5,7 +5,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Maison Verrel — The Rail',
   description:
-    'Boutique storefront featuring The Rail — tailored blazers and belted trench coats.',
+    'Boutique storefront featuring The Rail — boys and menswear jackets, overshirts, shirts, and t-shirts.',
 };
 
 export const viewport: Viewport = {

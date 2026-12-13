@@ -1,21 +1,18 @@
-import { SHEET_URLS, ViewName } from './garments';
+import { GARMENTS, ViewName } from './garments';
 
-const sheetPromises: Partial<Record<ViewName, Promise<void>>> = {};
-const sheetLoaded: Record<ViewName, boolean> = {
-  side: false,
-  front: false,
-  back: false,
-};
+const urlPromises = new Map<string, Promise<void>>();
+const loadedUrls = new Set<string>();
 
-function loadOneSheet(view: ViewName): Promise<void> {
+function loadOneUrl(src: string): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
-  if (sheetPromises[view]) return sheetPromises[view]!;
+  const existing = urlPromises.get(src);
+  if (existing) return existing;
 
   const promise = new Promise<void>((resolve) => {
     const img = new Image();
     img.decoding = 'async';
     const done = () => {
-      sheetLoaded[view] = true;
+      loadedUrls.add(src);
       resolve();
     };
     img.onload = () => {
@@ -26,26 +23,39 @@ function loadOneSheet(view: ViewName): Promise<void> {
       }
     };
     img.onerror = done;
-    img.src = SHEET_URLS[view];
+    img.src = src;
   });
 
-  sheetPromises[view] = promise;
+  urlPromises.set(src, promise);
   return promise;
 }
 
-export function preloadAllSheets(): Record<ViewName, Promise<void>> {
+export function preloadAllSheets(): {
+  side: Promise<void>;
+  front: Promise<void>;
+  back: Promise<void>;
+} {
+  const frontPromises = GARMENTS.map((g) => loadOneUrl(g.views.front.src));
+  const sidePromises = GARMENTS.map((g) =>
+    g.views.side ? loadOneUrl(g.views.side.src) : Promise.resolve()
+  );
+  const backPromises = GARMENTS.map((g) =>
+    g.views.back ? loadOneUrl(g.views.back.src) : Promise.resolve()
+  );
+
   return {
-    side: loadOneSheet('side'),
-    front: loadOneSheet('front'),
-    back: loadOneSheet('back'),
+    front: Promise.all(frontPromises).then(() => undefined),
+    side: Promise.all(sidePromises).then(() => undefined),
+    back: Promise.all(backPromises).then(() => undefined),
   };
 }
 
-export function isSheetReady(view: ViewName): boolean {
-  return sheetLoaded[view];
+export function isViewReady(k: number, view: ViewName): boolean {
+  const src = GARMENTS[k].views[view]?.src ?? GARMENTS[k].views.front.src;
+  return loadedUrls.has(src);
 }
 
-export function getSheetPromise(view: ViewName): Promise<void> {
-  return loadOneSheet(view);
+export function getViewPromise(k: number, view: ViewName): Promise<void> {
+  const src = GARMENTS[k].views[view]?.src ?? GARMENTS[k].views.front.src;
+  return loadOneUrl(src);
 }
-

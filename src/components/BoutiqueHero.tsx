@@ -6,6 +6,7 @@ import {
   RAIL_ORDER,
   TAG_ROTATIONS,
   formatMoney,
+  getFaceDimensions,
   getFaceStyle,
 } from '@/lib/garments';
 import { preloadAllSheets } from '@/lib/sheetLoader';
@@ -544,10 +545,13 @@ export default function BoutiqueHero() {
   );
 
   const getRailFaceRect = useCallback((index: number): DOMRect | null => {
+    const k = RAIL_ORDER[index];
+    const hasSide = Boolean(GARMENTS[k].views.side);
     const isHov = activePieceRef.current === index;
-    const faceEl = isHov
-      ? frontFaceElsRef.current[index]
-      : sideFaceElsRef.current[index];
+    const faceEl =
+      !hasSide || isHov
+        ? frontFaceElsRef.current[index]
+        : sideFaceElsRef.current[index];
     return faceEl ? faceEl.getBoundingClientRect() : null;
   }, []);
 
@@ -777,8 +781,12 @@ export default function BoutiqueHero() {
               <div className="rail-items">
                 {RAIL_ORDER.map((k, i) => {
                   const garment = GARMENTS[k];
-                  const sideCrop = garment.crops.side;
-                  const sideH = (sideCrop.h + 6) * faceScale;
+                  const hasSide = Boolean(garment.views.side);
+                  const sideH = getFaceDimensions(
+                    k,
+                    hasSide ? 'side' : 'front',
+                    faceScale
+                  ).height;
                   const shadowW = 110 * (metrics.gs / 0.48) * metrics.u;
                   const isHov = activeIndex === i;
                   const isHidden = hiddenRailIndex === i;
@@ -807,20 +815,33 @@ export default function BoutiqueHero() {
                           className="sway"
                         >
                           <div className="lift">
-                            <div
-                              ref={(el) => {
-                                sideFaceElsRef.current[i] = el;
-                              }}
-                              className="face face-side"
-                              style={getFaceStyle(k, 'side', faceScale)}
-                            />
-                            <div
-                              ref={(el) => {
-                                frontFaceElsRef.current[i] = el;
-                              }}
-                              className="face face-front"
-                              style={getFaceStyle(k, 'front', faceScale)}
-                            />
+                            {hasSide ? (
+                              <>
+                                <div
+                                  ref={(el) => {
+                                    sideFaceElsRef.current[i] = el;
+                                  }}
+                                  className="face face-side"
+                                  style={getFaceStyle(k, 'side', faceScale)}
+                                />
+                                <div
+                                  ref={(el) => {
+                                    frontFaceElsRef.current[i] = el;
+                                  }}
+                                  className="face face-front"
+                                  style={getFaceStyle(k, 'front', faceScale)}
+                                />
+                              </>
+                            ) : (
+                              <div
+                                ref={(el) => {
+                                  frontFaceElsRef.current[i] = el;
+                                  sideFaceElsRef.current[i] = el;
+                                }}
+                                className="face face-turn"
+                                style={getFaceStyle(k, 'front', faceScale)}
+                              />
+                            )}
                             <div
                               className="price-tag"
                               style={{ transform: `rotate(${tagRot}deg)` }}

@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
-import { GARMENTS, formatMoney, getFaceStyle } from '@/lib/garments';
+import {
+  GARMENTS,
+  formatMoney,
+  getFaceDimensions,
+  getFaceStyle,
+} from '@/lib/garments';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   clearNewFlags,
@@ -81,10 +86,10 @@ export default function CartDrawer({ u }: CartDrawerProps) {
           ) : (
             items.map((item) => {
               const garment = GARMENTS[item.k];
-              const frontCrop = garment.crops.front;
+              const baseDims = getFaceDimensions(item.k, 'front', 1);
               const thumbScale = Math.min(
-                (68 * u) / 340,
-                (86 * u) / (frontCrop.h + 6)
+                (68 * u) / baseDims.width,
+                (86 * u) / baseDims.height
               );
               const thumbStyle = getFaceStyle(item.k, 'front', thumbScale);
 
